@@ -48,8 +48,9 @@ Press `F5` in VS Code to launch the Extension Development Host.
 
 The extension registers the Sikraken MCP server automatically. Copilot in
 VS Code can start it when needed; no separate MCP server setup is required.
-The MCP tools currently provide Sikraken capabilities and Test-Comp input
-generation for files whose `main()` uses `__VERIFIER_nondet_*()`.
+Its MCP tools report Sikraken capabilities, generate and validate real-code
+Unity tests for a named function, and generate Test-Comp inputs for files whose
+`main()` uses `__VERIFIER_nondet_*()`.
 
 ## Usage
 

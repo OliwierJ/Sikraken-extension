@@ -12,7 +12,7 @@ import * as path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { runSikraken } from '../src/services/sikrakenRunner';
+import { runSikraken, runSikrakenUnityTests } from '../src/services/sikrakenRunner';
 import { extractNondeterministicVariables, parseTestInputsXML } from '../src/services/testInputParser';
 
 const SIKRAKEN_ROOT = process.env.SIKRAKEN_ROOT ?? path.resolve(__dirname, '../lib/sikraken');
@@ -56,7 +56,7 @@ server.registerTool(
 			caveats: [
 				'Each real-code test starts from the C runtime initial state and characterises current behaviour',
 				'Generated tests passing does not prove correctness; signed overflow and floating-point modelling have documented limits',
-				'This MCP server tool currently exposes Test-Comp test-input generation; the VS Code command uses real-code Unity mode',
+				'Real-code generation targets one named function and returns Unity tests with separate compile/run and coverage results',
 			],
 		};
 		return { content: [{ type: 'text', text: JSON.stringify(capabilities, null, 2) }] };
@@ -64,7 +64,120 @@ server.registerTool(
 );
 
 // ---------------------------------------------------------------------------
-// Tool 2: generate_test_inputs. Test-Comp mode remains available for C files
+// Tool 2: generate_real_code_tests. Generate and validate Unity tests for a
+// named function in Sikraken's real-code mode.
+// ---------------------------------------------------------------------------
+const realCodeInputShape = {
+	file: z.string().describe('Absolute path to a C source file containing the function to test'),
+	function_name: z.string().describe('Name of the C function to generate tests for; main is not supported'),
+	budget_seconds: z
+		.number().int().min(1).max(MAX_BUDGET_SECONDS).default(10)
+		.describe('Time budget for test generation. Default 10 seconds; maximum 120.'),
+	stub_functions: z.array(z.string()).default([])
+		.describe('Declared but undefined C functions to model as environment stubs'),
+	ignore_initialisers: z.boolean().default(false)
+		.describe('Treat initialized globals as inputs as well as globals without initializers'),
+};
+
+const realCodeOutputShape = {
+	generatedTestPath: z.string(),
+	generatedTest: z.string(),
+	generationStdout: z.string(),
+	generationStderr: z.string(),
+	validationStatus: z.enum(['passed', 'failed', 'cancelled']),
+	validationStdout: z.string(),
+	validationStderr: z.string(),
+	validationError: z.string().nullable(),
+};
+
+server.registerTool(
+	'generate_real_code_tests',
+	{
+		title: 'Generate and validate real-code Unity tests',
+		description:
+			'Runs Sikraken v3 real-code mode for a named function in a C file, returns the generated Unity test source, ' +
+			'and attempts to compile and execute it with the bundled Unity runner. Reports validation output separately; ' +
+			'passing tests do not prove the generated tests or modeled behavior are correct. ' +
+			'Supports Linux x86_64 only and blocks for up to budget_seconds during each Sikraken run.',
+		inputSchema: realCodeInputShape,
+		outputSchema: realCodeOutputShape,
+	},
+	async ({ file, function_name, budget_seconds, stub_functions, ignore_initialisers }, extra) => {
+		if (!path.isAbsolute(file) || !file.endsWith('.c')) {
+			return fail('`file` must be an absolute path to a .c file.');
+		}
+		if (function_name === 'main') {
+			return fail('Generating real-code tests for `main` is not supported; provide a callable function name.');
+		}
+
+		const fileName = path.basename(file, '.c');
+		const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-mcp-real-code-'));
+		const generatedTestPath = path.join(
+			outputDir,
+			fileName,
+			'unity',
+			`test_${fileName}_${function_name}.c`,
+		);
+
+		try {
+			const generation = await runSikraken({
+				scriptPath: SCRIPT_PATH,
+				inputPath: file,
+				outputDir,
+				functionName: function_name,
+				stubFunctions: stub_functions,
+				ignoreInitialisers: ignore_initialisers,
+				budget: budget_seconds,
+				signal: extra.signal,
+			});
+			const generatedTest = await fs.readFile(generatedTestPath, 'utf8');
+
+			try {
+				const validation = await runSikrakenUnityTests({
+					scriptPath: path.join(SIKRAKEN_ROOT, 'bin/run_unity.sh'),
+					inputPath: file,
+					outputDir,
+					functionName: function_name,
+					signal: extra.signal,
+				});
+				const result = {
+					generatedTestPath,
+					generatedTest,
+					generationStdout: generation.stdout,
+					generationStderr: generation.stderr,
+					validationStatus: 'passed' as const,
+					validationStdout: validation.stdout,
+					validationStderr: validation.stderr,
+					validationError: null,
+				};
+				return {
+					content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+					structuredContent: result,
+				};
+			} catch (error) {
+				const result = {
+					generatedTestPath,
+					generatedTest,
+					generationStdout: generation.stdout,
+					generationStderr: generation.stderr,
+					validationStatus: extra.signal.aborted ? 'cancelled' as const : 'failed' as const,
+					validationStdout: '',
+					validationStderr: '',
+					validationError: error instanceof Error ? error.message : String(error),
+				};
+				return {
+					content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+					structuredContent: result,
+				};
+			}
+		} catch (error) {
+			return fail(error instanceof Error ? error.message : String(error));
+		}
+	},
+);
+
+// ---------------------------------------------------------------------------
+// Tool 3: generate_test_inputs. Test-Comp mode remains available for C files
 // that provide a nondeterministic main; the VS Code extension uses v3 real-code mode.
 // ---------------------------------------------------------------------------
 const inputShape = {
