@@ -20,8 +20,10 @@
   "categories": [
     "Other"
   ],
-  "activationEvents": [],
-  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/src/extension.js",
   "contributes": {
     "commands": [
       {
@@ -97,7 +99,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./ && esbuild mcp/server.ts --bundle --platform=node --format=cjs --outfile=out/mcp/server.js",
-    "watch": "tsc -watch -p ./",
+    "watch": "npm run compile && tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
     "test": "vscode-test",

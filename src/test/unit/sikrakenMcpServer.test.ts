@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
 import * as path from 'node:path';
+import * as vscode from 'vscode';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { createSikrakenMcpServerDefinition } from '../../services/sikrakenMcpServer';
@@ -7,6 +8,11 @@ import { createSikrakenMcpServerDefinition } from '../../services/sikrakenMcpSer
 suite('Unit: Sikraken MCP server launch', () => {
 	test('launches the registered server and discovers its tools', async function () {
 		this.timeout(15_000);
+
+		const extension = vscode.extensions.getExtension('OliwierJ.sikraken-extension');
+		assert.ok(extension, 'Sikraken extension should be available in the Extension Development Host');
+		assert.ok(extension.isActive, 'Sikraken extension should activate at startup to register its MCP provider');
+		assert.strictEqual(extension.packageJSON.main, './out/src/extension.js');
 
 		const extensionPath = path.resolve(__dirname, '../../../../');
 		const definition = createSikrakenMcpServerDefinition(extensionPath);
