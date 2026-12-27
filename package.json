@@ -54,6 +54,12 @@
         }
       ]
     },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "sikraken",
+        "label": "Sikraken"
+      }
+    ],
     "configuration": {
       "title": "Sikraken Extension",
       "type": "object",
@@ -90,7 +96,7 @@
   ],
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
+    "compile": "tsc -p ./ && esbuild mcp/server.ts --bundle --platform=node --format=cjs --outfile=out/mcp/server.js",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
@@ -101,15 +107,18 @@
     "package": "vsce package"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
     "@types/vscode": "^1.140.0",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.0.0",
     "@vscode/vsce": "^4.1.0",
+    "esbuild": "0.28.2",
     "eslint": "^10.5.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.61.1"
+    "typescript-eslint": "^8.61.1",
+    "zod": "3.25.76"
   },
   "overrides": {
     "diff": "^8.0.4",

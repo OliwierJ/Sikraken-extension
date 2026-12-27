@@ -6,6 +6,10 @@ This server exposes Sikraken's Test-Comp mode through MCP. Its
 yet expose Sikraken 3.0's real-code Unity workflow; that workflow is integrated
 in the VS Code extension.
 
+When installed in VS Code, the extension registers this server automatically
+for Copilot and VS Code starts it on demand. The setup below is only needed to
+run the MCP server independently of the extension.
+
 ## Setup (Linux x86_64)
 
 ```bash

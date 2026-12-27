@@ -1,5 +1,6 @@
 .vscode/**
 .vscode-test/**
+**/node_modules/**
 src/**
 .gitignore
 .yarnrc
@@ -9,8 +10,7 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
-**/node_modules/**
-out/mcp/**
+
 out/src/**
 out/test/**
 mcp/**

@@ -14,6 +14,7 @@ extension does not build a separate function harness.
   globals, declared stubs, and function side effects.
 - Compile and execute generated Unity tests, and show test and coverage results.
 - Keep generated files and optional debug logs in the extension's storage area.
+- Provide Sikraken's Test-Comp MCP tools to Copilot in VS Code.
 
 ## Requirements
 
@@ -44,6 +45,11 @@ npm run compile
 ```
 
 Press `F5` in VS Code to launch the Extension Development Host.
+
+The extension registers the Sikraken MCP server automatically. Copilot in
+VS Code can start it when needed; no separate MCP server setup is required.
+The MCP tools currently provide Sikraken capabilities and Test-Comp input
+generation for files whose `main()` uses `__VERIFIER_nondet_*()`.
 
 ## Usage
 
