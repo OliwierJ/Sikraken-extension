@@ -8,7 +8,7 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 	test('generates, compiles, and runs a Unity test suite for a demo function', async function () {
 		this.timeout(60_000);
 
-		const sikrakenRoot = path.resolve(__dirname, '../../lib/sikraken');
+		const sikrakenRoot = path.resolve(__dirname, '../../../lib/sikraken');
 		const sourcePath = path.join(sikrakenRoot, 'demo/real_code/linked_list.c');
 		const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-integration-'));
 		const functionName = 'list_find';
