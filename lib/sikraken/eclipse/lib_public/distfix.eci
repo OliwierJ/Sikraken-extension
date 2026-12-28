@@ -1,3 +1,0 @@
-:- module(distfix).
-:- export distfixop / 4.
-:- export read / 2.
