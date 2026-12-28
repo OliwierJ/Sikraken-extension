@@ -84,7 +84,9 @@ export async function generateTestsOnFunction(
 	outputChannel.clear();
 	outputChannel.appendLine(`Source: ${sourcePath}`);
 	outputChannel.appendLine(`Function: ${functionChoice.functionName}`);
-	outputChannel.appendLine(`Output: ${generatedTestPath}`);
+	outputChannel.appendLine(settings.preserveTestBundle
+		? `Output: ${generatedTestPath}`
+		: 'Output: temporary only (removed after validation)');
 	outputChannel.show(true);
 
 	try {
@@ -100,7 +102,9 @@ export async function generateTestsOnFunction(
 
 				try {
 					progress.report({ increment: 10, message: 'Generating Unity tests...' });
-					await fs.rm(generatedTestPath, { force: true });
+					if (settings.preserveTestBundle) {
+						await fs.rm(generatedTestPath, { force: true });
+					}
 					const result = await runSikraken({
 						scriptPath: sikrakenScriptPath,
 						inputPath: sourcePath,
@@ -116,13 +120,15 @@ export async function generateTestsOnFunction(
 					appendProcessOutput(outputChannel, 'Sikraken', result);
 
 					await fs.access(runtimeGeneratedTestPath);
-					await exportUnityTestBundle({
-						projectRoot,
-						sourcePath,
-						generatedTestPath: runtimeGeneratedTestPath,
-						unityDirectory: path.resolve(path.dirname(unityScriptPath), '../Unity'),
-						functionName: functionChoice.functionName,
-					});
+					if (settings.preserveTestBundle) {
+						await exportUnityTestBundle({
+							projectRoot,
+							sourcePath,
+							generatedTestPath: runtimeGeneratedTestPath,
+							unityDirectory: path.resolve(path.dirname(unityScriptPath), '../Unity'),
+							functionName: functionChoice.functionName,
+						});
+					}
 					progress.report({ increment: 60, message: 'Compiling and running generated tests...' });
 
 					let validationOutput = '';
@@ -139,29 +145,43 @@ export async function generateTestsOnFunction(
 						validationOutput = validation.stdout;
 					} catch (error) {
 						appendError(outputChannel, 'Unity validation failed', error);
-						await openGeneratedTest(generatedTestPath);
+						if (settings.preserveTestBundle) {
+							await openGeneratedTest(generatedTestPath);
+						}
 						if (abortController.signal.aborted) {
 							void vscode.window.showWarningMessage(
-								`Unity validation cancelled. The generated test file is at ${generatedTestPath}`,
+								settings.preserveTestBundle
+									? `Unity validation cancelled. The generated test file is at ${generatedTestPath}`
+									: 'Unity validation cancelled. The temporary generated test was discarded.',
 							);
 						} else {
 							const validationMessage = error instanceof UnityValidationError
 								? error.message
 								: errorMessage(error);
 							void vscode.window.showErrorMessage(
-								`Sikraken generated tests, but ${validationMessage}. See the Sikraken output and generated file: ${generatedTestPath}`,
+								settings.preserveTestBundle
+									? `Sikraken generated tests, but ${validationMessage}. See the Sikraken output and generated file: ${generatedTestPath}`
+									: `Sikraken generated tests, but ${validationMessage}. The temporary generated test was discarded; see the Sikraken output for details.`,
 							);
 						}
 						return;
 					}
 
-					await openGeneratedTest(generatedTestPath);
+					if (settings.preserveTestBundle) {
+						await openGeneratedTest(generatedTestPath);
+					}
 					const testSummary = validationOutput.match(/Unity tests: [^\r\n]*/)?.[0];
 					const coverageSummary = validationOutput.match(/gcov branches: [^\r\n]*/)?.[0];
 					const summary = [testSummary, coverageSummary].filter(Boolean).join('; ');
 					progress.report({ increment: 100, message: 'Generated and validated Sikraken tests.' });
 					void vscode.window.showInformationMessage(
-						summary ? `Sikraken tests generated and validated: ${summary}` : 'Sikraken tests generated and validated.',
+						settings.preserveTestBundle
+							? summary
+								? `Sikraken tests generated and validated: ${summary}`
+								: 'Sikraken tests generated and validated.'
+							: summary
+								? `Sikraken tests generated and validated (bundle not saved): ${summary}`
+								: 'Sikraken tests generated and validated (bundle not saved).',
 					);
 				} catch (error) {
 					appendError(outputChannel, 'Sikraken failed', error);

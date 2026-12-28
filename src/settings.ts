@@ -5,6 +5,7 @@ export type SikrakenSettings = {
 	stubFunctions: string[];
 	ignoreInitialisers: boolean;
 	debugMode: boolean;
+	preserveTestBundle: boolean;
 }
 
 export function loadSikrakenSettings(resource: vscode.Uri): SikrakenSettings {
@@ -14,5 +15,6 @@ export function loadSikrakenSettings(resource: vscode.Uri): SikrakenSettings {
 		stubFunctions: config.get<string[]>('stubFunctions', []),
 		ignoreInitialisers: config.get<boolean>('ignoreInitialisers', false),
 		debugMode: config.get<boolean>('debugMode', false),
+		preserveTestBundle: config.get<boolean>('preserveTestBundle', true),
 	};
 }

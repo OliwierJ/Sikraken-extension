@@ -18,6 +18,7 @@ suite('Unit: Extension Configuration Test Suite', () => {
 		assert.deepStrictEqual(configuration.inspect('stubFunctions')?.defaultValue, []);
 		assert.strictEqual(configuration.inspect('ignoreInitialisers')?.defaultValue, false);
         assert.strictEqual(configuration.inspect('debugMode')?.defaultValue, false);
+		assert.strictEqual(configuration.inspect('preserveTestBundle')?.defaultValue, true);
 	});
 
 	test('loads workspace-specific Sikraken settings for the source resource', async () => {
@@ -25,7 +26,7 @@ suite('Unit: Extension Configuration Test Suite', () => {
 		assert.ok(workspaceFolder, 'The test must run with a workspace folder.');
 
 		const configuration = vscode.workspace.getConfiguration('sikraken', workspaceFolder.uri);
-		const keys = ['sikrakenBudget', 'stubFunctions', 'ignoreInitialisers', 'debugMode'] as const;
+		const keys = ['sikrakenBudget', 'stubFunctions', 'ignoreInitialisers', 'debugMode', 'preserveTestBundle'] as const;
 		const previousValues = new Map(keys.map((key) => [key, configuration.inspect(key)?.workspaceValue]));
 
 		try {
@@ -33,12 +34,14 @@ suite('Unit: Extension Configuration Test Suite', () => {
 			await configuration.update('stubFunctions', ['read_temperature'], vscode.ConfigurationTarget.Workspace);
 			await configuration.update('ignoreInitialisers', true, vscode.ConfigurationTarget.Workspace);
 			await configuration.update('debugMode', true, vscode.ConfigurationTarget.Workspace);
+			await configuration.update('preserveTestBundle', false, vscode.ConfigurationTarget.Workspace);
 
 			assert.deepStrictEqual(loadSikrakenSettings(workspaceFolder.uri), {
 				sikrakenBudget: 23,
 				stubFunctions: ['read_temperature'],
 				ignoreInitialisers: true,
-                debugMode: true
+				debugMode: true,
+				preserveTestBundle: false,
 			});
 		} finally {
 			for (const key of keys) {

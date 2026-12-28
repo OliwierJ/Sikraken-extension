@@ -89,6 +89,11 @@
           "type": "boolean",
           "description": "Enable debug mode to save Sikraken's output and artifacts for debugging purposes.",
           "default": false
+        },
+        "sikraken.preserveTestBundle": {
+          "type": "boolean",
+          "description": "Keep newly generated Unity test bundles under tests/sikraken/. Disable to validate without exporting; previously exported bundles are left untouched.",
+          "default": true
         }
       }
     }
