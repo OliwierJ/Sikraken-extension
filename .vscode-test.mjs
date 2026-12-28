@@ -4,7 +4,6 @@ export default defineConfig({
 	files: 'out/src/test/**/*.test.js',
 	launchArgs: [
 		process.cwd(),
-		'--disable-extensions',
 		'--disable-extension=GitHub.copilot',
 		'--disable-extension=GitHub.copilot-chat'
 	],
