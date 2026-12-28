@@ -80,7 +80,7 @@ const realCodeInputShape = {
 };
 
 const realCodeOutputShape = {
-	generatedTestPath: z.string(),
+	generatedTestFileName: z.string(),
 	generatedTest: z.string(),
 	generationStdout: z.string(),
 	generationStderr: z.string(),
@@ -141,7 +141,7 @@ server.registerTool(
 					signal: extra.signal,
 				});
 				const result = {
-					generatedTestPath,
+					generatedTestFileName: path.basename(generatedTestPath),
 					generatedTest,
 					generationStdout: generation.stdout,
 					generationStderr: generation.stderr,
@@ -156,7 +156,7 @@ server.registerTool(
 				};
 			} catch (error) {
 				const result = {
-					generatedTestPath,
+					generatedTestFileName: path.basename(generatedTestPath),
 					generatedTest,
 					generationStdout: generation.stdout,
 					generationStderr: generation.stderr,
@@ -172,6 +172,8 @@ server.registerTool(
 			}
 		} catch (error) {
 			return fail(error instanceof Error ? error.message : String(error));
+		} finally {
+			await fs.rm(outputDir, { recursive: true, force: true });
 		}
 	},
 );
@@ -193,7 +195,6 @@ const outputShape = {
 		file: z.string(),
 		inputs: z.array(z.object({ variable: z.string(), value: z.string() })),
 	})),
-	outputDirectory: z.string(),
 };
 
 server.registerTool(
@@ -239,7 +240,7 @@ server.registerTool(
 				};
 			}));
 
-			const result = { testCount: tests.length, tests, outputDirectory: outputDir };
+			const result = { testCount: tests.length, tests };
 			return {
 				content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
 				structuredContent: result,
@@ -247,6 +248,8 @@ server.registerTool(
 		} catch (error) {
 			// Structured, actionable errors are what make a tool usable by an agent.
 			return fail(error instanceof Error ? error.message : String(error));
+		} finally {
+			await fs.rm(outputDir, { recursive: true, force: true });
 		}
 	},
 );

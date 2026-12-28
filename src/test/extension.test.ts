@@ -1,9 +1,13 @@
 import * as assert from 'node:assert';
+import { execFile } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { promisify } from 'node:util';
 import { runSikraken, runSikrakenUnityTests } from '../services/sikrakenRunner';
+import { exportUnityTestBundle } from '../services/testOutputBundle';
 
+const execFileAsync = promisify(execFile);
 suite('Integration: Sikraken v3 real-code workflow', () => {
 	test('generates, compiles, and runs a Unity test suite for a demo function', async function () {
 		this.timeout(60_000);
@@ -37,6 +41,20 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 			});
 			assert.match(validation.stdout, /Unity tests: 2, Unity failures: 0/);
 			assert.match(validation.stdout, /gcov branches: \d+(?:\.\d+)?% of \d+/);
+
+			const projectRoot = path.join(outputDir, 'project');
+			const bundleDirectory = await exportUnityTestBundle({
+				projectRoot,
+				sourcePath,
+				generatedTestPath,
+				unityDirectory: path.join(sikrakenRoot, 'Unity'),
+				functionName,
+			});
+			const exportedTests = await execFileAsync('make', ['test'], {
+				cwd: bundleDirectory,
+				maxBuffer: 10 * 1024 * 1024,
+			});
+			assert.match(exportedTests.stdout, /2 Tests 0 Failures 0 Ignored/);
 		} finally {
 			await fs.rm(outputDir, { recursive: true, force: true });
 		}

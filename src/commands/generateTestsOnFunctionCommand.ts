@@ -1,10 +1,13 @@
 import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { loadSikrakenSettings } from '../settings';
 import { createDebugRun } from '../services/debugArtifacts';
 import { ensureSikrakenPrerequisites } from '../services/sikrakenPrerequisites';
-import { runSikraken, runSikrakenUnityTests } from '../services/sikrakenRunner';
+import { getUnsupportedParameterKinds } from '../services/sikrakenSupport';
+import { exportUnityTestBundle, getUnityTestBundleDirectory } from '../services/testOutputBundle';
+import { runSikraken, runSikrakenUnityTests, UnityValidationError } from '../services/sikrakenRunner';
 
 type FunctionChoice = vscode.QuickPickItem & {
 	functionName: string;
@@ -47,23 +50,36 @@ export async function generateTestsOnFunction(
 		void vscode.window.showInformationMessage('Generating tests for main() is not supported.');
 		return;
 	}
+	const unsupportedParameterKinds = getUnsupportedParameterKinds(
+		activeEditor.document.getText(functionChoice.range),
+		functionChoice.functionName,
+	);
+	if (unsupportedParameterKinds.length > 0) {
+		void vscode.window.showErrorMessage(
+			`Cannot generate tests for ${functionChoice.functionName}: Sikraken real-code mode does not support ${unsupportedParameterKinds.join(' or ')} parameters.`,
+		);
+		return;
+	}
 
 	const settings = loadSikrakenSettings(activeEditor.document.uri);
-	let outputDir = path.join(context.globalStorageUri.fsPath, 'sikraken_output');
 	let debugArtifactsDir: string | undefined;
 	if (settings.debugMode) {
 		const debugRun = await createDebugRun(context.globalStorageUri.fsPath);
-		outputDir = debugRun.outputDirectory;
 		debugArtifactsDir = debugRun.runDirectory;
 	}
 
+	const projectRoot = vscode.workspace.getWorkspaceFolder(activeEditor.document.uri)?.uri.fsPath
+		?? path.dirname(sourcePath);
+	const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-'));
 	const fileName = path.basename(sourcePath, path.extname(sourcePath));
-	const generatedTestPath = path.join(
+	const runtimeGeneratedTestPath = path.join(
 		outputDir,
 		fileName,
 		'unity',
 		`test_${fileName}_${functionChoice.functionName}.c`,
 	);
+	const projectTestDirectory = getUnityTestBundleDirectory(projectRoot, sourcePath, functionChoice.functionName);
+	const generatedTestPath = path.join(projectTestDirectory, path.basename(runtimeGeneratedTestPath));
 
 	outputChannel.clear();
 	outputChannel.appendLine(`Source: ${sourcePath}`);
@@ -71,83 +87,97 @@ export async function generateTestsOnFunction(
 	outputChannel.appendLine(`Output: ${generatedTestPath}`);
 	outputChannel.show(true);
 
-	await vscode.window.withProgress(
-		{
-			location: vscode.ProgressLocation.Notification,
-			title: 'Generating and validating Sikraken Unity tests...',
-			cancellable: true,
-		},
-		async (progress, token) => {
-			const abortController = new AbortController();
-			token.onCancellationRequested(() => abortController.abort());
+	try {
+		await vscode.window.withProgress(
+			{
+				location: vscode.ProgressLocation.Notification,
+				title: 'Generating and validating Sikraken Unity tests...',
+				cancellable: true,
+			},
+			async (progress, token) => {
+				const abortController = new AbortController();
+				token.onCancellationRequested(() => abortController.abort());
 
-			try {
-				progress.report({ increment: 10, message: 'Generating Unity tests...' });
-				await fs.rm(generatedTestPath, { force: true });
-				const result = await runSikraken({
-					scriptPath: sikrakenScriptPath,
-					inputPath: sourcePath,
-					outputDir,
-					functionName: functionChoice.functionName,
-					stubFunctions: settings.stubFunctions,
-					ignoreInitialisers: settings.ignoreInitialisers,
-					budget: settings.sikrakenBudget,
-					debugMode: settings.debugMode,
-					debugArtifactsDir,
-					signal: abortController.signal,
-				});
-				appendProcessOutput(outputChannel, 'Sikraken', result);
-
-				await fs.access(generatedTestPath);
-				progress.report({ increment: 60, message: 'Compiling and running generated tests...' });
-
-				let validationOutput = '';
 				try {
-					const validation = await runSikrakenUnityTests({
-						scriptPath: unityScriptPath,
+					progress.report({ increment: 10, message: 'Generating Unity tests...' });
+					await fs.rm(generatedTestPath, { force: true });
+					const result = await runSikraken({
+						scriptPath: sikrakenScriptPath,
 						inputPath: sourcePath,
 						outputDir,
 						functionName: functionChoice.functionName,
+						stubFunctions: settings.stubFunctions,
+						ignoreInitialisers: settings.ignoreInitialisers,
+						budget: settings.sikrakenBudget,
+						debugMode: settings.debugMode,
 						debugArtifactsDir,
 						signal: abortController.signal,
 					});
-					appendProcessOutput(outputChannel, 'Unity validation', validation);
-					validationOutput = validation.stdout;
-				} catch (error) {
-					appendError(outputChannel, 'Unity validation failed', error);
+					appendProcessOutput(outputChannel, 'Sikraken', result);
+
+					await fs.access(runtimeGeneratedTestPath);
+					await exportUnityTestBundle({
+						projectRoot,
+						sourcePath,
+						generatedTestPath: runtimeGeneratedTestPath,
+						unityDirectory: path.resolve(path.dirname(unityScriptPath), '../Unity'),
+						functionName: functionChoice.functionName,
+					});
+					progress.report({ increment: 60, message: 'Compiling and running generated tests...' });
+
+					let validationOutput = '';
+					try {
+						const validation = await runSikrakenUnityTests({
+							scriptPath: unityScriptPath,
+							inputPath: sourcePath,
+							outputDir,
+							functionName: functionChoice.functionName,
+							debugArtifactsDir,
+							signal: abortController.signal,
+						});
+						appendProcessOutput(outputChannel, 'Unity validation', validation);
+						validationOutput = validation.stdout;
+					} catch (error) {
+						appendError(outputChannel, 'Unity validation failed', error);
+						await openGeneratedTest(generatedTestPath);
+						if (abortController.signal.aborted) {
+							void vscode.window.showWarningMessage(
+								`Unity validation cancelled. The generated test file is at ${generatedTestPath}`,
+							);
+						} else {
+							const validationMessage = error instanceof UnityValidationError
+								? error.message
+								: errorMessage(error);
+							void vscode.window.showErrorMessage(
+								`Sikraken generated tests, but ${validationMessage}. See the Sikraken output and generated file: ${generatedTestPath}`,
+							);
+						}
+						return;
+					}
+
 					await openGeneratedTest(generatedTestPath);
+					const testSummary = validationOutput.match(/Unity tests: [^\r\n]*/)?.[0];
+					const coverageSummary = validationOutput.match(/gcov branches: [^\r\n]*/)?.[0];
+					const summary = [testSummary, coverageSummary].filter(Boolean).join('; ');
+					progress.report({ increment: 100, message: 'Generated and validated Sikraken tests.' });
+					void vscode.window.showInformationMessage(
+						summary ? `Sikraken tests generated and validated: ${summary}` : 'Sikraken tests generated and validated.',
+					);
+				} catch (error) {
+					appendError(outputChannel, 'Sikraken failed', error);
 					if (abortController.signal.aborted) {
-						void vscode.window.showWarningMessage(
-							`Unity validation cancelled. The generated test file is at ${generatedTestPath}`,
-						);
+						void vscode.window.showWarningMessage('Sikraken test generation cancelled.');
 					} else {
 						void vscode.window.showErrorMessage(
-							`Sikraken generated tests, but validation failed. See the Sikraken output and generated file: ${generatedTestPath}`,
+							`Could not generate Sikraken tests: ${errorMessage(error)}`,
 						);
 					}
-					return;
 				}
-
-				await openGeneratedTest(generatedTestPath);
-				const testSummary = validationOutput.match(/Unity tests: [^\r\n]*/)?.[0];
-				const coverageSummary = validationOutput.match(/gcov branches: [^\r\n]*/)?.[0];
-				const summary = [testSummary, coverageSummary].filter(Boolean).join('; ');
-				progress.report({ increment: 100, message: 'Generated and validated Sikraken tests.' });
-				void vscode.window.showInformationMessage(
-					summary ? `Sikraken tests generated and validated: ${summary}` : 'Sikraken tests generated and validated.',
-				);
-			} catch (error) {
-				appendError(outputChannel, 'Sikraken failed', error);
-				if (abortController.signal.aborted) {
-					void vscode.window.showWarningMessage('Sikraken test generation cancelled.');
-				} else {
-					void vscode.window.showErrorMessage(
-						`Could not generate Sikraken tests: ${errorMessage(error)}`,
-					);
-				}
-			}
-		},
-	);
+			},
+		);
+	} finally {
+		await fs.rm(outputDir, { recursive: true, force: true });
+	}
 }
 
 async function selectFunction(editor: vscode.TextEditor): Promise<FunctionChoice | undefined> {

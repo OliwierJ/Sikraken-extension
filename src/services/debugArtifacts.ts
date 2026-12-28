@@ -4,18 +4,13 @@ import * as vscode from 'vscode';
 
 export type DebugRun = {
 	runDirectory: string;
-	outputDirectory: string;
 };
 
 export async function createDebugRun(globalStoragePath: string): Promise<DebugRun> {
 	const root = path.join(globalStoragePath, 'sikraken_debug');
 	await fs.mkdir(root, { recursive: true });
-	
-    const runDirectory = await fs.mkdtemp(path.join(root, `run-${new Date().toISOString().replaceAll(':', '-')}-`));
-	const outputDirectory = path.join(runDirectory, 'output');
-	
-    await fs.mkdir(outputDirectory);
-	return { runDirectory, outputDirectory };
+	const runDirectory = await fs.mkdtemp(path.join(root, `run-${new Date().toISOString().replaceAll(':', '-')}-`));
+	return { runDirectory };
 }
 
 export async function openLatestDebugRun(globalStoragePath: string): Promise<void> {

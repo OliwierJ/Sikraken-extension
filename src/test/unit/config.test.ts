@@ -59,7 +59,7 @@ suite('Unit: Extension Configuration Test Suite', () => {
 			await runSikraken({
 				scriptPath,
 				inputPath,
-				outputDir: debugRun.outputDirectory,
+				outputDir: path.join(temporaryDirectory, 'sikraken-output'),
 				debugMode: true,
 				debugArtifactsDir: debugRun.runDirectory,
 			});

@@ -6,6 +6,16 @@ export type SikrakenRun = {
 	stderr: string;
 };
 
+export class UnityValidationError extends Error {
+	constructor(
+		readonly failure: 'compile' | 'tests' | 'execution',
+		message: string,
+	) {
+		super(message);
+		this.name = 'UnityValidationError';
+	}
+}
+
 type RunnerOptions = {
 	scriptPath: string;
 	inputPath: string;
@@ -138,7 +148,13 @@ export async function runSikrakenUnityTests(options: {
 			stdout: details.stdout,
 			stderr: details.stderr,
 		});
-		throw new Error(`Unity test validation failed (${details.status}): ${details.message}`);
+		const failure = details.status === 2 ? 'compile' : details.status === 1 ? 'tests' : 'execution';
+		const description = failure === 'compile'
+			? 'Unity test compilation failed'
+			: failure === 'tests'
+				? 'Generated Unity tests failed'
+				: 'Unity test validation could not complete';
+		throw new UnityValidationError(failure, `${description} (exit ${details.status}): ${details.message}`);
 	}
 }
 

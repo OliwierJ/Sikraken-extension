@@ -11,9 +11,12 @@ This server exposes both Sikraken real-code and Test-Comp workflows through MCP:
   `__VERIFIER_nondet_*()` and returns the generated XML test inputs.
 - `get_capabilities` reports the bundled Sikraken version and known limits.
 
-Generated tests are stored in a temporary directory, whose path is included in
-the result. A successful generation is reported separately from successful
-compilation/execution; passing generated tests do not prove program correctness.
+Generated artifacts are kept only in a temporary directory while Sikraken runs.
+The MCP tool returns the generated Unity source or parsed Test-Comp input values
+for the LLM, then removes the temporary files; it does not leave test files in
+the developer's project. A successful generation is reported separately from
+successful compilation/execution; passing generated tests do not prove program
+correctness.
 
 When installed in VS Code, the extension registers this server automatically
 for Copilot and VS Code starts it on demand. The setup below is only needed to

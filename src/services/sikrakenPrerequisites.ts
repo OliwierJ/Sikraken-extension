@@ -48,7 +48,7 @@ export async function checkSikrakenPrerequisites(scriptPath: string): Promise<Si
 		}
 	}
 
-	for (const command of ['bash', 'timeout', 'prlimit', 'gcov'] as const) {
+	for (const command of ['bash', 'timeout', 'prlimit', 'gcov', 'make'] as const) {
 		try {
 			await execFileAsync(command, ['--version'], { windowsHide: true });
 		} catch {

@@ -97,7 +97,7 @@ suite('Unit: Sikraken Runner', () => {
 		}
 	});
 
-	test('reports Unity validation failures with process output', async () => {
+	test('reports Unity compilation failures distinctly', async () => {
 		const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-unity-'));
 		const scriptPath = path.join(temporaryDirectory, 'fake-run-unity.sh');
 		const inputPath = path.join(temporaryDirectory, 'input.c');
@@ -113,7 +113,30 @@ suite('Unit: Sikraken Runner', () => {
 					outputDir: path.join(temporaryDirectory, 'output'),
 					functionName: 'classify',
 				}),
-				/Unity test validation failed \(2\): compile failed/,
+				/Unity test compilation failed \(exit 2\): compile failed/,
+			);
+		} finally {
+			await fs.rm(temporaryDirectory, { recursive: true, force: true });
+		}
+	});
+
+	test('reports failing Unity tests distinctly', async () => {
+		const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-unity-'));
+		const scriptPath = path.join(temporaryDirectory, 'fake-run-unity.sh');
+		const inputPath = path.join(temporaryDirectory, 'input.c');
+		await fs.writeFile(scriptPath, '#!/bin/bash\necho "Unity assertion failed"\nexit 1\n', 'utf8');
+		await fs.chmod(scriptPath, 0o755);
+		await fs.writeFile(inputPath, 'int classify(void) { return 1; }\n', 'utf8');
+
+		try {
+			await assert.rejects(
+				runSikrakenUnityTests({
+					scriptPath,
+					inputPath,
+					outputDir: path.join(temporaryDirectory, 'output'),
+					functionName: 'classify',
+				}),
+				/Generated Unity tests failed \(exit 1\): Unity assertion failed/,
 			);
 		} finally {
 			await fs.rm(temporaryDirectory, { recursive: true, force: true });
