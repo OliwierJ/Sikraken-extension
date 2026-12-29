@@ -70,4 +70,62 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 			await fs.rm(outputDir, { recursive: true, force: true });
 		}
 	});
+
+	test('still rejects unsupported parameter kinds', async function () {
+		this.timeout(60_000);
+
+		const sikrakenRoot = path.resolve(__dirname, '../../../lib/sikraken');
+		const sourceDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-unsupported-source-'));
+		const sourcePath = path.join(sourceDirectory, 'unsupported_parameters.c');
+		await fs.writeFile(sourcePath, [
+			'struct point { int x; int y; };',
+			'int struct_by_value(struct point p) { return p.x > p.y; }',
+			'int void_pointer_param(void *p) { return p == 0; }',
+			'int callback_param(int (*cb)(int), int x) { return cb == 0 ? -1 : cb(x); }',
+			'int variadic_sum(int count, ...) { return count; }',
+		].join('\n'), 'utf8');
+
+		const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-unsupported-'));
+		const scriptPath = path.join(sikrakenRoot, 'bin/sikraken.sh');
+
+		try {
+			for (const testCase of [
+				{
+					functionName: 'struct_by_value',
+				},
+				{
+					functionName: 'void_pointer_param',
+				},
+				{
+					functionName: 'variadic_sum',
+				},
+			]) {
+				await assert.rejects(
+					runSikraken({
+						scriptPath,
+						inputPath: sourcePath,
+						outputDir: path.join(outputDir, testCase.functionName),
+						functionName: testCase.functionName,
+						budget: 2,
+					}),
+					/Sikraken failed \(11\)/,
+				);
+			}
+
+			const functionPointerResult = await runSikraken({
+				scriptPath,
+				inputPath: sourcePath,
+				outputDir: path.join(outputDir, 'callback_param'),
+				functionName: 'callback_param',
+				budget: 2,
+			});
+			assert.match(
+				`${functionPointerResult.stdout}\n${functionPointerResult.stderr}`,
+				/Call through a null, uninitialised or non-function pointer/,
+			);
+		} finally {
+			await fs.rm(sourceDirectory, { recursive: true, force: true });
+			await fs.rm(outputDir, { recursive: true, force: true });
+		}
+	});
 });

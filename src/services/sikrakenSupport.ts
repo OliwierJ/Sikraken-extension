@@ -20,13 +20,91 @@ export function getUnsupportedParameterKinds(functionSource: string, functionNam
 
 	const parameters = splitParameters(functionSource.slice(openParen + 1, closeParen - 1));
 	const unsupported: string[] = [];
-	if (parameters.some((parameter) => /\bstruct\s+[A-Za-z_]\w*\b/.test(parameter) && !parameter.includes('*'))) {
-		unsupported.push('by-value struct');
-	}
-	if (parameters.some((parameter) => /\bvoid\s*\*/.test(parameter))) {
-		unsupported.push('void *');
+	const rules = [
+		{
+			kind: 'by-value struct',
+			matches: (parameter: string) => isByValueStructParameter(parameter, functionSource),
+		},
+		{
+			kind: 'void *',
+			matches: (parameter: string) => /\bvoid\s*\*/.test(parameter),
+		},
+		{
+			kind: 'function pointer',
+			matches: (parameter: string) => isFunctionPointerParameter(parameter, functionSource),
+		},
+		{
+			kind: 'variadic',
+			matches: (parameter: string) => /\.\.\./.test(parameter),
+		},
+	];
+	for (const rule of rules) {
+		if (parameters.some(rule.matches)) {
+			unsupported.push(rule.kind);
+		}
 	}
 	return unsupported;
+}
+
+function isByValueStructParameter(parameter: string, functionSource: string): boolean {
+	if (/\bstruct\s+(?:[A-Za-z_]\w*\b|\{)/.test(parameter)) {
+		return !hasPointerDeclarator(parameter) && !hasArrayDeclarator(parameter);
+	}
+
+	const knownStructTypedefs = findStructTypedefNames(functionSource);
+	const declarationWords = parameter.match(/[A-Za-z_]\w*/g) ?? [];
+	return declarationWords.some((word, index) =>
+		knownStructTypedefs.has(word)
+		&& index < declarationWords.length - 1
+		&& !hasPointerDeclarator(parameter)
+		&& !hasArrayDeclarator(parameter),
+	);
+}
+
+function hasPointerDeclarator(parameter: string): boolean {
+	return parameter.includes('*');
+}
+
+function hasArrayDeclarator(parameter: string): boolean {
+	return /\[[^\]]*\]/.test(parameter);
+}
+
+function findStructTypedefNames(functionSource: string): Set<string> {
+	const names = new Set<string>();
+	const typedefPattern = /\btypedef\s+struct(?:\s+[A-Za-z_]\w*)?\s*\{[\s\S]*?\}\s*([A-Za-z_]\w*)\s*;/g;
+	for (const match of functionSource.matchAll(typedefPattern)) {
+		names.add(match[1]);
+	}
+	const namedTypedefPattern = /\btypedef\s+struct\s+[A-Za-z_]\w*\s+([A-Za-z_]\w*)\s*;/g;
+	for (const match of functionSource.matchAll(namedTypedefPattern)) {
+		names.add(match[1]);
+	}
+	return names;
+}
+
+function isFunctionPointerParameter(parameter: string, functionSource: string): boolean {
+	if (/\(\s*\*\s*[A-Za-z_]\w*\s*\)\s*\(/.test(parameter)
+		|| /\(\s*\*\s*\)\s*\(/.test(parameter)) {
+		return true;
+	}
+
+	const typedefNames = findFunctionPointerTypedefNames(functionSource);
+	const declarationWords = parameter.match(/[A-Za-z_]\w*/g) ?? [];
+	return declarationWords.some((word) => typedefNames.has(word));
+}
+
+function findFunctionPointerTypedefNames(functionSource: string): Set<string> {
+	const names = new Set<string>();
+	const typedefPattern = /\btypedef\b[\s\S]*?;/g;
+	for (const match of functionSource.matchAll(typedefPattern)) {
+		const declaration = match[0];
+		const nameMatch = /\(\s*\*\s*([A-Za-z_]\w*)\s*\)\s*\(/.exec(declaration);
+		if (!nameMatch) {
+			continue;
+		}
+		names.add(nameMatch[1]);
+	}
+	return names;
 }
 
 function splitParameters(parameters: string): string[] {
