@@ -11,12 +11,17 @@ suite('Unit: gcov parser', () => {
 			'    =====:    4:  }',
 			'        1:    5:  return 0;',
 			'branch  0 taken 1',
+			'branch  1 never executed',
+			'       1:    6:  if (value > 1) {',
+			'branch  0 taken 2',
+			'branch  1 taken 3',
 			'        -:    6:}',
 		].join('\n');
 
 		assert.deepStrictEqual(parseGcov(report), {
-			covered: [1, 4],
+			covered: [1, 5],
 			missed: [2, 3],
+			partial: [4],
 		});
 	});
 });

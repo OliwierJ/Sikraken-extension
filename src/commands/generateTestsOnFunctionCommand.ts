@@ -158,7 +158,7 @@ export async function generateTestsOnFunction(
 						try {
 							const gcovText = await fs.readFile(gcovPath, 'utf8');
 							if (activeEditor.document.version === sourceVersion) {
-								coverageDecorations.show(activeEditor, functionChoice.range, parseGcov(gcovText));
+								coverageDecorations.show(activeEditor.document, functionChoice.range, parseGcov(gcovText));
 							} else {
 								coverageUnavailable = 'The source changed during validation; coverage highlights were not applied.';
 							}

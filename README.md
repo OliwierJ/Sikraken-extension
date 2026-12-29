@@ -14,7 +14,8 @@ extension does not build a separate function harness.
   globals, declared stubs, and function side effects.
 - Compile and execute generated Unity tests, and show test and coverage results.
 - Highlight covered and missed lines in the selected function after successful
-  Unity validation; highlights clear when the source changes.
+  Unity validation, including a distinct highlight for partially taken
+  branches; highlights clear when the source changes.
 - Export generated Unity test bundles into the developer's project under `tests/sikraken/`.
 - Keep optional debug logs in the extension's storage area.
 - Provide Sikraken's Test-Comp MCP tools to Copilot in VS Code.
@@ -66,8 +67,9 @@ Unity tests for a named function, and generate Test-Comp inputs for files whose
    The generated C file opens in the editor, and the **Sikraken** output
    channel shows Sikraken's output, Unity's result, and gcov coverage for the
    complete source file. Coverage lines are highlighted only within the
-   selected function; click the clear-coverage button in the editor title or
-   run **Sikraken: Clear Coverage** to remove them.
+   selected function, not in helper functions it calls; click the
+   clear-coverage button in the editor title or run **Sikraken: Clear Coverage**
+   to remove them.
 
 Generated test bundles are stored in the project's `tests/sikraken/` directory,
 with a `Makefile`, the generated test, and the Unity source files. Run

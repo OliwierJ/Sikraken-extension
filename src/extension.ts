@@ -12,7 +12,10 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(coverageDecorations);
 	context.subscriptions.push(
 		vscode.workspace.onDidChangeTextDocument((event) => coverageDecorations.clearDocument(event.document)),
-		vscode.workspace.onDidCloseTextDocument((document) => coverageDecorations.clearDocument(document)),
+		vscode.window.onDidChangeVisibleTextEditors((editors) => coverageDecorations.refreshVisibleEditors(editors)),
+		vscode.window.onDidChangeActiveTextEditor(() => {
+			coverageDecorations.refreshVisibleEditors(vscode.window.visibleTextEditors);
+		}),
 	);
 
 	context.subscriptions.push(vscode.lm.registerMcpServerDefinitionProvider('sikraken', {
