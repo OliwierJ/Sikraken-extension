@@ -4,6 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
+import { parseGcov } from '../services/gcovParser';
 import { runSikraken, runSikrakenUnityTests } from '../services/sikrakenRunner';
 import { exportUnityTestBundle } from '../services/testOutputBundle';
 
@@ -41,6 +42,16 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 			});
 			assert.match(validation.stdout, /Unity tests: 2, Unity failures: 0/);
 			assert.match(validation.stdout, /gcov branches: \d+(?:\.\d+)?% of \d+/);
+			const gcovReportPath = path.join(
+				outputDir,
+				'linked_list',
+				'unity',
+				'build',
+				functionName,
+				`${path.basename(sourcePath)}.gcov`,
+			);
+			const coverage = parseGcov(await fs.readFile(gcovReportPath, 'utf8'));
+			assert.ok(coverage.covered.length > 0, 'gcov report should contain covered source lines');
 
 			const projectRoot = path.join(outputDir, 'project');
 			const bundleDirectory = await exportUnityTestBundle({

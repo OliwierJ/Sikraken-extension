@@ -6,6 +6,8 @@ import { loadSikrakenSettings } from '../settings';
 import { createDebugRun } from '../services/debugArtifacts';
 import { ensureSikrakenPrerequisites } from '../services/sikrakenPrerequisites';
 import { getUnsupportedParameterKinds } from '../services/sikrakenSupport';
+import { CoverageDecorations } from '../services/coverageDecorations';
+import { parseGcov } from '../services/gcovParser';
 import { exportUnityTestBundle, getUnityTestBundleDirectory } from '../services/testOutputBundle';
 import { runSikraken, runSikrakenUnityTests, UnityValidationError } from '../services/sikrakenRunner';
 
@@ -20,6 +22,7 @@ const SIKRAKEN_PATH = 'lib/sikraken/bin/sikraken.sh';
 export async function generateTestsOnFunction(
 	context: vscode.ExtensionContext,
 	outputChannel: vscode.OutputChannel,
+	coverageDecorations: CoverageDecorations,
 ): Promise<void> {
 	const activeEditor = vscode.window.activeTextEditor;
 	if (!activeEditor || activeEditor.document.languageId !== 'c') {
@@ -46,6 +49,8 @@ export async function generateTestsOnFunction(
 	if (!functionChoice) {
 		return;
 	}
+	coverageDecorations.clearAll();
+	const sourceVersion = activeEditor.document.version;
 	if (functionChoice.functionName === 'main') {
 		void vscode.window.showInformationMessage('Generating tests for main() is not supported.');
 		return;
@@ -132,6 +137,7 @@ export async function generateTestsOnFunction(
 					progress.report({ increment: 60, message: 'Compiling and running generated tests...' });
 
 					let validationOutput = '';
+					let coverageUnavailable: string | undefined;
 					try {
 						const validation = await runSikrakenUnityTests({
 							scriptPath: unityScriptPath,
@@ -141,6 +147,25 @@ export async function generateTestsOnFunction(
 							debugArtifactsDir,
 							signal: abortController.signal,
 						});
+						const buildDirectory = path.join(
+							outputDir,
+							fileName,
+							'unity',
+							'build',
+							functionChoice.functionName,
+						);
+						const gcovPath = path.join(buildDirectory, `${path.basename(sourcePath)}.gcov`);
+						try {
+							const gcovText = await fs.readFile(gcovPath, 'utf8');
+							if (activeEditor.document.version === sourceVersion) {
+								coverageDecorations.show(activeEditor, functionChoice.range, parseGcov(gcovText));
+							} else {
+								coverageUnavailable = 'The source changed during validation; coverage highlights were not applied.';
+							}
+						} catch (error) {
+							coverageUnavailable = `Could not read the gcov report: ${errorMessage(error)}`;
+							appendError(outputChannel, 'Coverage highlights unavailable', error);
+						}
 						appendProcessOutput(outputChannel, 'Unity validation', validation);
 						validationOutput = validation.stdout;
 					} catch (error) {
@@ -174,15 +199,18 @@ export async function generateTestsOnFunction(
 					const coverageSummary = validationOutput.match(/gcov branches: [^\r\n]*/)?.[0];
 					const summary = [testSummary, coverageSummary].filter(Boolean).join('; ');
 					progress.report({ increment: 100, message: 'Generated and validated Sikraken tests.' });
-					void vscode.window.showInformationMessage(
-						settings.preserveTestBundle
+					const successMessage = settings.preserveTestBundle
 							? summary
 								? `Sikraken tests generated and validated: ${summary}`
 								: 'Sikraken tests generated and validated.'
 							: summary
 								? `Sikraken tests generated and validated (bundle not saved): ${summary}`
-								: 'Sikraken tests generated and validated (bundle not saved).',
-					);
+								: 'Sikraken tests generated and validated (bundle not saved).';
+					if (coverageUnavailable) {
+						void vscode.window.showWarningMessage(`${successMessage} ${coverageUnavailable}`);
+					} else {
+						void vscode.window.showInformationMessage(successMessage);
+					}
 				} catch (error) {
 					appendError(outputChannel, 'Sikraken failed', error);
 					if (abortController.signal.aborted) {

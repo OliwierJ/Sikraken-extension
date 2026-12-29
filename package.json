@@ -31,6 +31,11 @@
         "title": "Generate and Validate Unity Tests with Sikraken"
       },
       {
+        "command": "sikraken.clearCoverage",
+        "title": "Sikraken: Clear Coverage",
+        "icon": "$(clear-all)"
+      },
+      {
         "command": "sikraken.showInstallInstructions",
         "title": "Show Sikraken Dependency Instructions"
       },
@@ -53,6 +58,13 @@
           "when": "editorHasDefinitionProvider && editorTextFocus && editorLangId == c",
           "command": "sikraken.generateTestsOnFunction",
           "group": "navigation@10"
+        }
+      ],
+      "editor/title": [
+        {
+          "when": "editorLangId == c",
+          "command": "sikraken.clearCoverage",
+          "group": "navigation"
         }
       ]
     },
