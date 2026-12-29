@@ -34,9 +34,54 @@ sudo apt install bash coreutils gcc make
 ```
 
 The Eclipse runtime, parser, and Unity framework are included in the Sikraken
-installation. The host compiler and Linux utilities are not. Sikraken is
-managed separately from npm and must be installed manually into
-`lib/sikraken` if it is not present in the checkout.
+installation. The host compiler and Linux utilities are not. The distributed
+VSIX includes Sikraken under `lib/sikraken`; the runtime is excluded from Git.
+When running from a source checkout or packaging the extension yourself, first
+install Sikraken manually into `lib/sikraken`.
+
+## Use on Windows with WSL
+
+The extension does not run Sikraken natively on Windows. Windows users can use
+it through WSL 2: VS Code connects to a Linux distribution, and the extension
+and Sikraken run inside that Linux environment.
+
+1. Install WSL 2 with Ubuntu from Windows PowerShell:
+
+   ```powershell
+   wsl --install -d Ubuntu
+   ```
+
+   Restart Windows if prompted, then finish creating your Ubuntu user.
+2. Install the **WSL** extension for VS Code (published by Microsoft).
+3. In the Ubuntu terminal, install the Linux host tools:
+
+   ```bash
+   sudo apt update
+   sudo apt install bash coreutils gcc make
+   ```
+
+4. Download the Sikraken Extension `.vsix` package and make it accessible
+   inside WSL. In the Ubuntu terminal, install it into the WSL VS Code
+   environment:
+
+   ```bash
+   code --install-extension /path/to/sikraken-extension.vsix
+   ```
+
+   Replace the example path with the actual location of the downloaded file.
+   Alternatively, connect VS Code to WSL, open the Extensions view, select
+   **... → Install from VSIX...**, and choose the package. Make sure the
+   extension is installed in WSL, not only in Windows.
+5. Open your C project in the WSL-connected VS Code window. Keep the project
+   in the WSL filesystem (for example, under `~/projects`) rather than under
+   `/mnt/c`.
+
+The VSIX includes the Sikraken runtime, but its Linux host tools must be
+installed in WSL, not Windows. The existing Linux prerequisites apply there,
+including `timeout`, `prlimit`, GCC with 64-bit support, `gcov`, and GNU Make.
+The Ubuntu WSL environment provides the Linux environment Sikraken requires;
+this does not add native Windows support. To run or package the extension from
+source instead, follow [Build and run](#build-and-run).
 
 ## Build and run
 
