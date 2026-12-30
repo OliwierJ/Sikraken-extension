@@ -14,8 +14,12 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 		this.timeout(60_000);
 
 		const sikrakenRoot = path.resolve(__dirname, '../../../lib/sikraken');
-		const sourcePath = path.join(sikrakenRoot, 'demo/real_code/linked_list.c');
 		const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-integration-'));
+		const projectRoot = path.join(outputDir, 'project');
+		const sourceDirectory = path.join(projectRoot, 'src');
+		const sourcePath = path.join(sourceDirectory, 'linked_list.c');
+		await fs.mkdir(sourceDirectory, { recursive: true });
+		await fs.cp(path.join(sikrakenRoot, 'demo/real_code'), sourceDirectory, { recursive: true });
 		const functionName = 'list_find';
 		const generatedTestPath = path.join(
 			outputDir,
@@ -53,8 +57,7 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 			const coverage = parseGcov(await fs.readFile(gcovReportPath, 'utf8'));
 			assert.ok(coverage.covered.length > 0, 'gcov report should contain covered source lines');
 
-			const projectRoot = path.join(outputDir, 'project');
-			const bundleDirectory = await exportUnityTestBundle({
+			await exportUnityTestBundle({
 				projectRoot,
 				sourcePath,
 				generatedTestPath,
@@ -62,7 +65,7 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 				functionName,
 			});
 			const exportedTests = await execFileAsync('make', ['test'], {
-				cwd: bundleDirectory,
+				cwd: path.join(projectRoot, 'tests', 'sikraken'),
 				maxBuffer: 10 * 1024 * 1024,
 			});
 			assert.match(exportedTests.stdout, /3 Tests 0 Failures 0 Ignored/);

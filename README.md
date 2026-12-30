@@ -117,9 +117,10 @@ Unity tests for a named function, and generate Test-Comp inputs for files whose
    to remove them.
 
 Generated test bundles are stored in the project's `tests/sikraken/` directory,
-with a `Makefile`, the generated test and runner, the runner header, and the
-Unity source files. Run `make test` from the generated bundle directory to
-rebuild and execute the test.
+with one generated test and runner per function bundle. Unity sources are shared
+in `tests/sikraken/unity/`; each bundle has a `build/` ignore rule. Run
+`make test` from `tests/sikraken/` to rebuild and execute all generated suites,
+or run it from an individual function bundle to execute only that suite.
 Set `sikraken.preserveTestBundle` to `false` to compile and validate the tests
 without exporting or opening a project bundle; the temporary test output is
 removed after the run. Previously exported bundles are left untouched. The
