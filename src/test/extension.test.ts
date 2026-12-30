@@ -71,61 +71,65 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 		}
 	});
 
-	test('still rejects unsupported parameter kinds', async function () {
+	test('generates and validates Unity tests for formerly unsupported parameter kinds', async function () {
 		this.timeout(60_000);
 
 		const sikrakenRoot = path.resolve(__dirname, '../../../lib/sikraken');
-		const sourceDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-unsupported-source-'));
-		const sourcePath = path.join(sourceDirectory, 'unsupported_parameters.c');
+		const workDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-parameter-support-'));
+		const sourcePath = path.join(workDirectory, 'parameter_support.c');
 		await fs.writeFile(sourcePath, [
+			'#include <stdarg.h>',
 			'struct point { int x; int y; };',
-			'int struct_by_value(struct point p) { return p.x > p.y; }',
+			'typedef struct point point_t;',
+			'typedef int (*callback_fn)(int);',
+			'int struct_by_value(struct point p) { return p.x; }',
+			'int typedef_struct_by_value(point_t p) { return p.y; }',
 			'int void_pointer_param(void *p) { return p == 0; }',
 			'int callback_param(int (*cb)(int), int x) { return cb == 0 ? -1 : cb(x); }',
-			'int variadic_sum(int count, ...) { return count; }',
+			'int callback_typedef_param(callback_fn cb, int x) { return cb == 0 ? -1 : cb(x); }',
+			'int variadic_sum(int count, ...) {',
+			'  va_list args;',
+			'  va_start(args, count);',
+			'  int sum = 0;',
+			'  for (int i = 0; i < count; ++i) sum += va_arg(args, int);',
+			'  va_end(args);',
+			'  return sum;',
+			'}',
 		].join('\n'), 'utf8');
 
-		const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken-v3-unsupported-'));
+		const outputDir = path.join(workDirectory, 'output');
 		const scriptPath = path.join(sikrakenRoot, 'bin/sikraken.sh');
+		const unityScriptPath = path.join(sikrakenRoot, 'bin/run_unity.sh');
 
 		try {
-			for (const testCase of [
-				{
-					functionName: 'struct_by_value',
-				},
-				{
-					functionName: 'void_pointer_param',
-				},
-				{
-					functionName: 'variadic_sum',
-				},
+			for (const functionName of [
+				'struct_by_value',
+				'typedef_struct_by_value',
+				'void_pointer_param',
+				'callback_param',
+				'callback_typedef_param',
+				'variadic_sum',
 			]) {
-				await assert.rejects(
-					runSikraken({
-						scriptPath,
-						inputPath: sourcePath,
-						outputDir: path.join(outputDir, testCase.functionName),
-						functionName: testCase.functionName,
-						budget: 2,
-					}),
-					/Sikraken failed \(11\)/,
-				);
-			}
+				const functionOutputDir = path.join(outputDir, functionName);
+				const generation = await runSikraken({
+					scriptPath,
+					inputPath: sourcePath,
+					outputDir: functionOutputDir,
+					functionName,
+					budget: 2,
+				});
+				assert.match(generation.stdout, /Generated: \d+ tests/);
 
-			const functionPointerResult = await runSikraken({
-				scriptPath,
-				inputPath: sourcePath,
-				outputDir: path.join(outputDir, 'callback_param'),
-				functionName: 'callback_param',
-				budget: 2,
-			});
-			assert.match(
-				`${functionPointerResult.stdout}\n${functionPointerResult.stderr}`,
-				/Call through a null, uninitialised or non-function pointer/,
-			);
+				const validation = await runSikrakenUnityTests({
+					scriptPath: unityScriptPath,
+					inputPath: sourcePath,
+					outputDir: functionOutputDir,
+					functionName,
+				});
+				assert.match(validation.stdout, /Unity tests: \d+, Unity failures: 0/);
+			}
 		} finally {
-			await fs.rm(sourceDirectory, { recursive: true, force: true });
-			await fs.rm(outputDir, { recursive: true, force: true });
+			await fs.rm(workDirectory, { recursive: true, force: true });
 		}
 	});
 });

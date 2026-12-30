@@ -140,8 +140,9 @@ initialized globals should be treated as inputs.
   cover behavior that requires state to persist across multiple calls.
 - Input pointers do not alias or form cycles, and lazily created pointer
   chains are limited to nine objects.
-- By-value struct parameters, `void *`, function pointers, and variadic
-  arguments are not supported by the current real-code mode.
+- Sikraken 3.0 real-code mode accepts by-value struct parameters, `void *`,
+  function pointers, and variadic arguments. Generated tests still need to be
+  compiled and run; generation alone does not establish that they are valid.
 - Source file paths containing spaces are not supported by the current
   Sikraken CLI runner; the Sikraken maintainer needs to fix its parser invocation.
 - Signed overflow and floating-point behavior have modelling limitations.

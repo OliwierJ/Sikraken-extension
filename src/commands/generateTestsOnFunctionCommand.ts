@@ -5,7 +5,6 @@ import * as vscode from 'vscode';
 import { loadSikrakenSettings } from '../settings';
 import { createDebugRun } from '../services/debugArtifacts';
 import { ensureSikrakenPrerequisites } from '../services/sikrakenPrerequisites';
-import { getUnsupportedParameterKinds } from '../services/sikrakenSupport';
 import { CoverageDecorations } from '../services/coverageDecorations';
 import { parseGcov } from '../services/gcovParser';
 import { exportUnityTestBundle, getUnityTestBundleDirectory } from '../services/testOutputBundle';
@@ -53,16 +52,6 @@ export async function generateTestsOnFunction(
 	const sourceVersion = activeEditor.document.version;
 	if (functionChoice.functionName === 'main') {
 		void vscode.window.showInformationMessage('Generating tests for main() is not supported.');
-		return;
-	}
-	const unsupportedParameterKinds = getUnsupportedParameterKinds(
-		activeEditor.document.getText(functionChoice.range),
-		functionChoice.functionName,
-	);
-	if (unsupportedParameterKinds.length > 0) {
-		void vscode.window.showErrorMessage(
-			`Cannot generate tests for ${functionChoice.functionName}: Sikraken real-code mode does not support ${unsupportedParameterKinds.join(' or ')} parameters.`,
-		);
 		return;
 	}
 
