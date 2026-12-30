@@ -132,6 +132,25 @@ extension storage. Adjust
 model as environment stubs, or enable `sikraken.ignoreInitialisers` when
 initialized globals should be treated as inputs.
 
+Sikraken conditions can be written immediately above a function definition:
+
+```c
+///sik require 'size > 0; length(buffer) >= size'
+///sik ensure 'result >= 0'
+///sik assume '24: buffer != 0'
+///sik check '31: result < size'
+int process(char *buffer, int size) {
+    /* ... */
+}
+```
+
+Use `require`/`requires` and `ensure`/`ensures` for function-level
+preconditions and postconditions. Separate multiple conditions of one type with
+semicolons. `assume` and `check` entries require a one-based source line before
+the expression (`line: expression`), as Sikraken applies them at a particular
+statement. These annotations are parsed for the selected function and passed
+to Sikraken individually.
+
 ## Limitations
 
 - Sikraken analyses one C file at a time. Functions declared but not defined

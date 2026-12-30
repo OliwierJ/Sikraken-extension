@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs/promises';
+import type { SikrakenCondition } from './sikrakenConditions';
 
 export type SikrakenRun = {
 	stdout: string;
@@ -26,6 +27,7 @@ type RunnerOptions = {
 	uninitialised?: 'finding' | 'zero';
 	stubMissing?: boolean;
 	noSystemStubs?: boolean;
+	conditions?: SikrakenCondition[];
 	budget?: number;
 	debugMode?: boolean;
 	signal?: AbortSignal;
@@ -53,6 +55,18 @@ export async function runSikraken(options: RunnerOptions): Promise<SikrakenRun> 
 	if ((options.uninitialised || options.stubMissing || options.noSystemStubs) && !options.functionName) {
 		throw new Error('Uninitialised-memory and stub options require real-code function mode.');
 	}
+	if (options.conditions?.length && !options.functionName) {
+		throw new Error('Sikraken conditions require real-code function mode.');
+	}
+	for (const condition of options.conditions ?? []) {
+		if (!condition.expression.trim()) {
+			throw new Error(`Sikraken ${condition.kind} condition cannot be empty.`);
+		}
+		if ((condition.kind === 'assume' || condition.kind === 'check')
+			&& (!Number.isSafeInteger(condition.line) || condition.line < 1)) {
+			throw new Error(`Sikraken ${condition.kind} condition requires a positive source line.`);
+		}
+	}
 	await ensureInputFile(options.inputPath);
 	await ensureWritableDirectory(options.outputDir);
 
@@ -72,6 +86,12 @@ export async function runSikraken(options: RunnerOptions): Promise<SikrakenRun> 
 				...(options.stubMissing ? ['--stub-missing'] : []),
 				...(options.noSystemStubs ? ['--no-system-stubs'] : []),
 				...(options.stubFunctions ?? []).flatMap((name) => ['--stub', name]),
+				...(options.conditions ?? []).flatMap((condition) => [
+					`--${condition.kind}`,
+					condition.kind === 'assume' || condition.kind === 'check'
+						? `${options.inputPath}:${condition.line}: ${condition.expression}`
+						: condition.expression,
+				]),
 			]
 			: []),
 		options.inputPath,

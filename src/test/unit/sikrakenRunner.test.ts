@@ -95,6 +95,13 @@ suite('Unit: Sikraken Runner', () => {
 				uninitialised: 'zero',
 				stubMissing: true,
 				noSystemStubs: true,
+				conditions: [
+					{ kind: 'requires', expression: 'size > 0' },
+					{ kind: 'requires', expression: 'length(buf) >= size' },
+					{ kind: 'assume', expression: 'size < 100', line: 42 },
+					{ kind: 'ensures', expression: 'result >= 0' },
+					{ kind: 'check', expression: 'result != 0', line: 57 },
+				],
 				budget: 12,
 			});
 			assert.match(result.stdout, /budget\[12\]/);
@@ -104,6 +111,10 @@ suite('Unit: Sikraken Runner', () => {
 			assert.match(result.stdout, /--uninitialised=zero/);
 			assert.match(result.stdout, /--stub-missing/);
 			assert.match(result.stdout, /--no-system-stubs/);
+			assert.match(result.stdout, /--requires\nsize > 0\n--requires\nlength\(buf\) >= size/);
+			assert.match(result.stdout, new RegExp(`--assume\\n${inputPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:42: size < 100`));
+			assert.match(result.stdout, /--ensures\nresult >= 0/);
+			assert.match(result.stdout, new RegExp(`--check\\n${inputPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:57: result != 0`));
 			assert.match(result.stdout, /--stub\nread_temperature/);
 			assert.match(result.stdout, /--stub\nset_heater/);
 			assert.match(result.stdout, new RegExp(inputPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));

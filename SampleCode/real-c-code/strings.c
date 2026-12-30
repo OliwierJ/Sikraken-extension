@@ -15,6 +15,7 @@ int is_password_valid(const char password[10]) {
     return has_uppercase && has_lowercase && has_digit;
 }
 
+/// sik: require length(password) == 8
 int is_password_strong(const char password[8]) {
     int has_uppercase = 0;
     int has_lowercase = 0;

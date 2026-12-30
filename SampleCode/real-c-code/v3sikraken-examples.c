@@ -533,7 +533,7 @@ int two_dimensional_sum(int arr[3][2])
 /* ====================================================================== */
 /* 8. exit() / abort() / assert() paths                                    */
 /* ====================================================================== */
-
+/// sik require a > 10
 int checked_divide(int a, int b)
 {
     assert(b != 0);                     /* failing path ends in abort() */

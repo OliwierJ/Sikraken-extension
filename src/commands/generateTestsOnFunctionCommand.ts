@@ -5,6 +5,7 @@ import * as vscode from 'vscode';
 import { loadSikrakenSettings } from '../settings';
 import { createDebugRun } from '../services/debugArtifacts';
 import { ensureSikrakenPrerequisites } from '../services/sikrakenPrerequisites';
+import { parseFunctionConditions, type SikrakenCondition } from '../services/sikrakenConditions';
 import { CoverageDecorations } from '../services/coverageDecorations';
 import { parseGcov } from '../services/gcovParser';
 import { exportUnityTestBundle, getUnityTestBundleDirectory } from '../services/testOutputBundle';
@@ -52,6 +53,16 @@ export async function generateTestsOnFunction(
 	const sourceVersion = activeEditor.document.version;
 	if (functionChoice.functionName === 'main') {
 		void vscode.window.showInformationMessage('Generating tests for main() is not supported.');
+		return;
+	}
+	let conditions: SikrakenCondition[];
+	try {
+		conditions = parseFunctionConditions(
+			activeEditor.document.getText(),
+			functionChoice.range.start.line,
+		);
+	} catch (error) {
+		void vscode.window.showErrorMessage(`Could not parse Sikraken annotations: ${errorMessage(error)}`);
 		return;
 	}
 
@@ -110,6 +121,7 @@ export async function generateTestsOnFunction(
 						uninitialised: settings.uninitialised,
 						stubMissing: settings.stubMissing,
 						noSystemStubs: settings.noSystemStubs,
+						conditions,
 						budget: settings.sikrakenBudget,
 						debugMode: settings.debugMode,
 						debugArtifactsDir,
