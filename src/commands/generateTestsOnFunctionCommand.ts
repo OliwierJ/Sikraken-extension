@@ -95,6 +95,7 @@ export async function generateTestsOnFunction(
 		: 'Output: temporary only (removed after validation)');
 	outputChannel.show(true);
 
+	let bundleExported = false;
 	try {
 		await vscode.window.withProgress(
 			{
@@ -108,9 +109,6 @@ export async function generateTestsOnFunction(
 
 				try {
 					progress.report({ increment: 10, message: 'Generating Unity tests...' });
-					if (settings.preserveTestBundle) {
-						await fs.rm(generatedTestPath, { force: true });
-					}
 					const result = await runSikraken({
 						scriptPath: sikrakenScriptPath,
 						inputPath: sourcePath,
@@ -133,13 +131,24 @@ export async function generateTestsOnFunction(
 					await fs.access(runtimeGeneratedRunnerPath);
 					await fs.access(path.join(outputDir, fileName, 'unity', 'cvoyant_unity.h'));
 					if (settings.preserveTestBundle) {
-						await exportUnityTestBundle({
-							projectRoot,
-							sourcePath,
-							generatedTestPath: runtimeGeneratedTestPath,
-							unityDirectory: path.resolve(path.dirname(unityScriptPath), '../Unity'),
-							functionName: functionChoice.functionName,
-						});
+						const bundleExists = await directoryExists(projectTestDirectory);
+						const replaceBundle = !bundleExists || await vscode.window.showWarningMessage(
+							`A Sikraken test bundle already exists at ${projectTestDirectory}. Replacing it may overwrite files you edited.`,
+							{ modal: true },
+							'Replace',
+						) === 'Replace';
+						if (replaceBundle) {
+							await exportUnityTestBundle({
+								projectRoot,
+								sourcePath,
+								generatedTestPath: runtimeGeneratedTestPath,
+								unityDirectory: path.resolve(path.dirname(unityScriptPath), '../Unity'),
+								functionName: functionChoice.functionName,
+							});
+							bundleExported = true;
+						} else {
+							outputChannel.appendLine('Existing test bundle left unchanged by user.');
+						}
 					}
 					progress.report({ increment: 60, message: 'Compiling and running generated tests...' });
 
@@ -177,12 +186,12 @@ export async function generateTestsOnFunction(
 						validationOutput = validation.stdout;
 					} catch (error) {
 						appendError(outputChannel, 'Unity validation failed', error);
-						if (settings.preserveTestBundle) {
+						if (bundleExported) {
 							await openGeneratedTest(generatedTestPath);
 						}
 						if (abortController.signal.aborted) {
 							void vscode.window.showWarningMessage(
-								settings.preserveTestBundle
+								bundleExported
 									? `Unity validation cancelled. The generated test file is at ${generatedTestPath}`
 									: 'Unity validation cancelled. The temporary generated test was discarded.',
 							);
@@ -191,25 +200,29 @@ export async function generateTestsOnFunction(
 								? error.message
 								: errorMessage(error);
 							void vscode.window.showErrorMessage(
-								settings.preserveTestBundle
+								bundleExported
 									? `Sikraken generated tests, but ${validationMessage}. See the Sikraken output and generated file: ${generatedTestPath}`
-									: `Sikraken generated tests, but ${validationMessage}. The temporary generated test was discarded; see the Sikraken output for details.`,
+									: `Sikraken generated tests, but ${validationMessage}. The temporary generated test was discarded${settings.preserveTestBundle ? '; the existing bundle was left unchanged' : ''}; see the Sikraken output for details.`,
 							);
 						}
 						return;
 					}
 
-					if (settings.preserveTestBundle) {
+					if (bundleExported) {
 						await openGeneratedTest(generatedTestPath);
 					}
 					const testSummary = validationOutput.match(/Unity tests: [^\r\n]*/)?.[0];
 					const coverageSummary = validationOutput.match(/gcov branches: [^\r\n]*/)?.[0];
 					const summary = [testSummary, coverageSummary].filter(Boolean).join('; ');
 					progress.report({ increment: 100, message: 'Generated and validated Sikraken tests.' });
-					const successMessage = settings.preserveTestBundle
+					const successMessage = bundleExported
 							? summary
 								? `Sikraken tests generated and validated: ${summary}`
 								: 'Sikraken tests generated and validated.'
+							: settings.preserveTestBundle
+								? summary
+									? `Sikraken tests generated and validated (existing bundle left unchanged): ${summary}`
+									: 'Sikraken tests generated and validated (existing bundle left unchanged).'
 							: summary
 								? `Sikraken tests generated and validated (bundle not saved): ${summary}`
 								: 'Sikraken tests generated and validated (bundle not saved).';
@@ -232,6 +245,18 @@ export async function generateTestsOnFunction(
 		);
 	} finally {
 		await fs.rm(outputDir, { recursive: true, force: true });
+	}
+}
+
+async function directoryExists(directoryPath: string): Promise<boolean> {
+	try {
+		await fs.access(directoryPath);
+		return true;
+	} catch (error) {
+		if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') {
+			return false;
+		}
+		throw error;
 	}
 }
 
