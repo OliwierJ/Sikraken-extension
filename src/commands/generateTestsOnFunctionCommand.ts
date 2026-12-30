@@ -83,6 +83,7 @@ export async function generateTestsOnFunction(
 		'unity',
 		`test_${fileName}_${functionChoice.functionName}.c`,
 	);
+	const runtimeGeneratedRunnerPath = runtimeGeneratedTestPath.replace(/\.c$/, '_runner.c');
 	const projectTestDirectory = getUnityTestBundleDirectory(projectRoot, sourcePath, functionChoice.functionName);
 	const generatedTestPath = path.join(projectTestDirectory, path.basename(runtimeGeneratedTestPath));
 
@@ -117,6 +118,9 @@ export async function generateTestsOnFunction(
 						functionName: functionChoice.functionName,
 						stubFunctions: settings.stubFunctions,
 						ignoreInitialisers: settings.ignoreInitialisers,
+						uninitialised: settings.uninitialised,
+						stubMissing: settings.stubMissing,
+						noSystemStubs: settings.noSystemStubs,
 						budget: settings.sikrakenBudget,
 						debugMode: settings.debugMode,
 						debugArtifactsDir,
@@ -125,6 +129,8 @@ export async function generateTestsOnFunction(
 					appendProcessOutput(outputChannel, 'Sikraken', result);
 
 					await fs.access(runtimeGeneratedTestPath);
+					await fs.access(runtimeGeneratedRunnerPath);
+					await fs.access(path.join(outputDir, fileName, 'unity', 'cvoyant_unity.h'));
 					if (settings.preserveTestBundle) {
 						await exportUnityTestBundle({
 							projectRoot,

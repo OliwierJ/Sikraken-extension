@@ -23,6 +23,9 @@ type RunnerOptions = {
 	functionName?: string;
 	stubFunctions?: string[];
 	ignoreInitialisers?: boolean;
+	uninitialised?: 'finding' | 'zero';
+	stubMissing?: boolean;
+	noSystemStubs?: boolean;
 	budget?: number;
 	debugMode?: boolean;
 	signal?: AbortSignal;
@@ -47,10 +50,9 @@ export async function runSikraken(options: RunnerOptions): Promise<SikrakenRun> 
 	if ((options.stubFunctions?.length || options.ignoreInitialisers) && !options.functionName) {
 		throw new Error('Sikraken stubs and initializer options require real-code function mode.');
 	}
-	if (/[\s'"\\]/.test(options.outputDir)) {
-		throw new Error('Sikraken output directory cannot contain whitespace, quotes, or backslashes.');
+	if ((options.uninitialised || options.stubMissing || options.noSystemStubs) && !options.functionName) {
+		throw new Error('Uninitialised-memory and stub options require real-code function mode.');
 	}
-
 	await ensureInputFile(options.inputPath);
 	await ensureWritableDirectory(options.outputDir);
 
@@ -66,6 +68,9 @@ export async function runSikraken(options: RunnerOptions): Promise<SikrakenRun> 
 				'--coverage', 'condition',
 				'--function', options.functionName,
 				...(options.ignoreInitialisers ? ['--ignore-initialisers'] : []),
+				...(options.uninitialised === 'zero' ? ['--uninitialised=zero'] : []),
+				...(options.stubMissing ? ['--stub-missing'] : []),
+				...(options.noSystemStubs ? ['--no-system-stubs'] : []),
 				...(options.stubFunctions ?? []).flatMap((name) => ['--stub', name]),
 			]
 			: []),

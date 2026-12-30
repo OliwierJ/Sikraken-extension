@@ -97,6 +97,22 @@
           "description": "Treat initialised globals as inputs, for functions called after the program changes their values.",
           "default": false
         },
+        "sikraken.uninitialised": {
+          "type": "string",
+          "enum": ["finding", "zero"],
+          "description": "How Sikraken handles uninitialised local variables and heap memory.",
+          "default": "finding"
+        },
+        "sikraken.stubMissing": {
+          "type": "boolean",
+          "description": "Automatically stub reached functions that neither the file nor the C library defines.",
+          "default": false
+        },
+        "sikraken.noSystemStubs": {
+          "type": "boolean",
+          "description": "Disable automatic stubs for operating system and library calls.",
+          "default": false
+        },
         "sikraken.debugMode": {
           "type": "boolean",
           "description": "Enable debug mode to save Sikraken's output and artifacts for debugging purposes.",

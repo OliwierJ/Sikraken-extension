@@ -40,7 +40,7 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 				outputDir,
 				functionName,
 			});
-			assert.match(validation.stdout, /Unity tests: 2, Unity failures: 0/);
+			assert.match(validation.stdout, /Unity tests: 3, Unity failures: 0/);
 			assert.match(validation.stdout, /gcov branches: \d+(?:\.\d+)?% of \d+/);
 			const gcovReportPath = path.join(
 				outputDir,
@@ -65,7 +65,7 @@ suite('Integration: Sikraken v3 real-code workflow', () => {
 				cwd: bundleDirectory,
 				maxBuffer: 10 * 1024 * 1024,
 			});
-			assert.match(exportedTests.stdout, /2 Tests 0 Failures 0 Ignored/);
+			assert.match(exportedTests.stdout, /3 Tests 0 Failures 0 Ignored/);
 		} finally {
 			await fs.rm(outputDir, { recursive: true, force: true });
 		}

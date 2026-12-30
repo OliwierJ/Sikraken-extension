@@ -44,15 +44,24 @@ suite('Unit: Sikraken Runner', () => {
 		);
 	});
 
-	test('rejects output directories Sikraken v3 cannot accept', async () => {
-		await assert.rejects(
-			runSikraken({
-				scriptPath: '/path/to/sikraken.sh',
-				inputPath: '/path/to/input.c',
-				outputDir: '/tmp/sikraken output',
-			}),
-			/Sikraken output directory cannot contain whitespace/,
-		);
+	test('accepts output directories containing spaces', async () => {
+		const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'sikraken runner-'));
+		const scriptPath = path.join(temporaryDirectory, 'fake-sikraken.sh');
+		const inputPath = path.join(temporaryDirectory, 'input.c');
+		await fs.writeFile(scriptPath, '#!/bin/bash\nprintf "%s\\n" "$@"\n', 'utf8');
+		await fs.chmod(scriptPath, 0o755);
+		await fs.writeFile(inputPath, 'int classify(void) { return 1; }\n', 'utf8');
+
+		try {
+			const result = await runSikraken({
+				scriptPath,
+				inputPath,
+				outputDir: path.join(temporaryDirectory, 'output directory'),
+			});
+			assert.match(result.stdout, /--output-dir=/);
+		} finally {
+			await fs.rm(temporaryDirectory, { recursive: true, force: true });
+		}
 	});
 
 	test('rejects a missing input file', async () => {
@@ -83,12 +92,18 @@ suite('Unit: Sikraken Runner', () => {
 				functionName: 'classify',
 				stubFunctions: ['read_temperature', 'set_heater'],
 				ignoreInitialisers: true,
+				uninitialised: 'zero',
+				stubMissing: true,
+				noSystemStubs: true,
 				budget: 12,
 			});
 			assert.match(result.stdout, /budget\[12\]/);
 			assert.match(result.stdout, /--coverage\ncondition/);
 			assert.match(result.stdout, /--function\nclassify/);
 			assert.match(result.stdout, /--ignore-initialisers/);
+			assert.match(result.stdout, /--uninitialised=zero/);
+			assert.match(result.stdout, /--stub-missing/);
+			assert.match(result.stdout, /--no-system-stubs/);
 			assert.match(result.stdout, /--stub\nread_temperature/);
 			assert.match(result.stdout, /--stub\nset_heater/);
 			assert.match(result.stdout, new RegExp(inputPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
