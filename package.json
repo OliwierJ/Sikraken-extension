@@ -1,5 +1,5 @@
 {
-  "name": "sikraken-extension",
+  "name": "c-sikraken-extension",
   "displayName": "Sikraken Test Generator",
   "description": "Generate and validate Unity C tests with Sikraken.",
   "version": "0.2.0",
