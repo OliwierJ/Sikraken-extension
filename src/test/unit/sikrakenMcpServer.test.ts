@@ -42,6 +42,12 @@ suite('Unit: Sikraken MCP server launch', () => {
 				tools.map((tool) => tool.name).sort(),
 				['generate_real_code_tests', 'generate_test_inputs', 'get_capabilities'],
 			);
+			const realCodeTool = tools.find((tool) => tool.name === 'generate_real_code_tests');
+			assert.ok(realCodeTool, 'generate_real_code_tests should be discoverable');
+			const inputProperties = (realCodeTool.inputSchema as {
+				properties?: Record<string, unknown>;
+			}).properties;
+			assert.ok(inputProperties && Object.prototype.hasOwnProperty.call(inputProperties, 'conditions'));
 		} catch (error) {
 			assert.fail(`${error instanceof Error ? error.message : String(error)}\n${serverStderr}`);
 		} finally {
