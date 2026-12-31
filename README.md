@@ -1,4 +1,4 @@
-# Sikraken VS Code Extension
+# Sikraken Test Generator - VS Code Extension
 
 The extension integrates Sikraken 3.0 real-code mode into VS Code. It asks
 Sikraken to generate Unity characterization tests for a C function, then
@@ -60,7 +60,7 @@ and Sikraken run inside that Linux environment.
    sudo apt install bash coreutils gcc make
    ```
 
-4. Download the Sikraken Extension `.vsix` package and make it accessible
+4. Download the Sikraken Test Generator `.vsix` package and make it accessible
    inside WSL. In the Ubuntu terminal, install it into the WSL VS Code
    environment:
 
@@ -104,7 +104,7 @@ Unity tests for a named function, and generate Test-Comp inputs for files whose
 ## Usage
 
 1. Open a C source file and place the cursor inside the function to test.
-   If the cursor is not inside a function, Sik-Test offers the functions it
+   If the cursor is not inside a function, Sikraken Test Generator offers the functions it
    found in the file.
 2. Choose **Generate and Validate Unity Tests with Sikraken** from the editor
    context menu or Command Palette.

@@ -1,8 +1,8 @@
 {
   "name": "sikraken-extension",
-  "displayName": "Sikraken Extension",
-  "description": "VS Code extension for Sikraken",
-  "version": "0.1.1",
+  "displayName": "Sikraken Test Generator",
+  "description": "Generate and validate Unity C tests with Sikraken.",
+  "version": "0.2.0",
   "publisher": "OliwierJ",
   "license": "GPL-3.0-only",
   "repository": {
@@ -18,7 +18,14 @@
     "vscode": "^1.140.0"
   },
   "categories": [
-    "Other"
+    "Testing"
+  ],
+  "keywords": [
+    "C",
+    "Sikraken",
+    "Unity",
+    "Testing",
+    "Coverage"
   ],
   "activationEvents": [
     "onStartupFinished"
@@ -75,7 +82,7 @@
       }
     ],
     "configuration": {
-      "title": "Sikraken Extension",
+      "title": "Sikraken Test Generator",
       "type": "object",
       "properties": {
         "sikraken.sikrakenBudget": {

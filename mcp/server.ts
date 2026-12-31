@@ -21,7 +21,7 @@ import {
 	config as capabilitiesConfig,
 } from './tools/printFunctionality';
 
-const server = new McpServer({ name: 'sikraken', version: '0.0.1' });
+const server = new McpServer({ name: 'sikraken', version: '0.2.0' });
 
 server.registerTool(
 	'get_capabilities',

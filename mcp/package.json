@@ -1,8 +1,8 @@
 {
-  "name": "sikraken-mcp-spike",
-  "version": "0.0.1",
+  "name": "sikraken-mcp",
+  "version": "0.2.0",
   "private": true,
-  "description": "Spike: expose Sikraken to AI agents over MCP (stdio)",
+  "description": "Expose Sikraken test generation to AI agents over MCP (stdio)",
   "scripts": {
     "start": "tsx server.ts",
     "inspect": "npx @modelcontextprotocol/inspector npx tsx server.ts"

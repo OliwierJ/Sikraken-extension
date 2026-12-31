@@ -1,5 +1,35 @@
 # Change Log
 
+## v0.2.0 — Updated Sikraken Runtime
+
+This release updates the Sikraken runtime to version 3.0 and renames the marketplace extension to **Sikraken Test Generator**. It adds support for more C function signatures and a more complete test-generation workflow.
+
+### Added
+
+- Updated Sikraken runtime to version 3.0.
+- Support for a wider range of C function signatures:
+  - Scalar C types, including integer and floating-point parameters
+  - Pointers to scalar values and reachable structs or arrays
+  - Struct parameters passed by value
+  - Struct and function-pointer typedefs
+  - `void *` parameters
+  - Function-pointer parameters
+  - Variadic parameter lists
+- Coverage highlighting for generated tests in the VS Code editor.
+- Exportable test bundles containing Makefiles and Unity framework files.
+- Debugging support for Sikraken runtime execution and generated artifacts.
+- Support for stubbing external functions during test generation.
+- Annotation-based function constraints such as `requires`, `ensures`, `assume`, and `check`.
+- Improved error handling and reporting for test generation.
+
+### MCP Server Integration
+
+The release adds an MCP server that lets VS Code Copilot and compatible MCP clients use the bundled Sikraken runtime. It provides three tools:
+
+- `get_capabilities`: Retrieve the Sikraken version, supported modes, and known limitations.
+- `generate_real_code_tests`: Generate and validate Unity tests for a named function.
+- `generate_test_inputs`: Generate concrete input values for Test-Comp `main()` programs.
+
 ## v0.1.1-alpha — Initial Release
 
 This is the first alpha release of the Sikraken VS Code extension.

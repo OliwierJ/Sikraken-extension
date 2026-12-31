@@ -1,12 +1,12 @@
-# Sikraken MCP server (spike)
+# Sikraken MCP server
 
 This server exposes both Sikraken real-code and Test-Comp workflows through MCP:
 
 - `generate_real_code_tests` generates a Unity test file for a named function,
   attempts to compile and run it using Sikraken's Unity runner, and returns
   the generated C source plus separate validation status/output. It accepts
-  optional generation budget, declared external-function stubs, and the
-  initialized-global setting.
+  optional generation budget, declared external-function stubs,
+  initialized-global settings, and real-code conditions.
 - `generate_test_inputs` expects a C file with `main()` calling
   `__VERIFIER_nondet_*()` and returns the generated XML test inputs.
 - `get_capabilities` reports the bundled Sikraken version and known limits.

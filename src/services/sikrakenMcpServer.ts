@@ -10,7 +10,7 @@ export function createSikrakenMcpServerDefinition(extensionPath: string): vscode
 			ELECTRON_RUN_AS_NODE: '1',
 			SIKRAKEN_ROOT: path.join(extensionPath, 'lib', 'sikraken'),
 		},
-		'0.1.1',
+		'0.2.0',
 	);
 	definition.cwd = vscode.Uri.file(extensionPath);
 	return definition;
